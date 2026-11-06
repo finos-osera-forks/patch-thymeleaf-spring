@@ -32,12 +32,15 @@ import org.springframework.context.expression.MapAccessor;
 import org.springframework.core.convert.ConversionService;
 import org.springframework.core.convert.TypeDescriptor;
 import org.springframework.expression.AccessException;
+import org.springframework.expression.BeanResolver;
+import org.springframework.expression.ConstructorResolver;
 import org.springframework.expression.EvaluationContext;
 import org.springframework.expression.EvaluationException;
 import org.springframework.expression.MethodExecutor;
 import org.springframework.expression.MethodResolver;
 import org.springframework.expression.TypeLocator;
 import org.springframework.expression.spel.support.ReflectiveMethodResolver;
+import org.springframework.expression.spel.support.SimpleEvaluationContext;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.springframework.expression.spel.support.StandardTypeConverter;
 import org.springframework.expression.spel.support.StandardTypeLocator;
@@ -96,6 +99,7 @@ public final class ThymeleafEvaluationContext
 
 
     private final ApplicationContext applicationContext;
+    private final SimpleEvaluationContext restrictedModeContext;
 
     private IExpressionObjects expressionObjects = null;
     private boolean variableAccessRestricted = false;
@@ -124,6 +128,10 @@ public final class ThymeleafEvaluationContext
 
         // We need to establish a custom method resolver in order to forbid calling methods on any of the blacklisted classes
         this.setMethodResolvers(METHOD_RESOLVERS);
+
+        // Empty on purpose: it only answers for constructors, types and beans, which restricted mode must not have.
+        // Method resolvers and property accessors stay ours, so that applications can still customize them.
+        this.restrictedModeContext = SimpleEvaluationContext.forPropertyAccessors().build();
 
     }
 
@@ -181,6 +189,31 @@ public final class ThymeleafEvaluationContext
 
     public void setExpressionObjects(final IExpressionObjects expressionObjects) {
         this.expressionObjects = expressionObjects;
+    }
+
+
+    @Override
+    public List<ConstructorResolver> getConstructorResolvers() {
+        if (this.variableAccessRestricted) {
+            return this.restrictedModeContext.getConstructorResolvers();
+        }
+        return super.getConstructorResolvers();
+    }
+
+    @Override
+    public TypeLocator getTypeLocator() {
+        if (this.variableAccessRestricted) {
+            return this.restrictedModeContext.getTypeLocator();
+        }
+        return super.getTypeLocator();
+    }
+
+    @Override
+    public BeanResolver getBeanResolver() {
+        if (this.variableAccessRestricted) {
+            return this.restrictedModeContext.getBeanResolver();
+        }
+        return super.getBeanResolver();
     }
 
 

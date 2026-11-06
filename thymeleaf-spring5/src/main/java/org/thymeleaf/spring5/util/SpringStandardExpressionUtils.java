@@ -19,6 +19,8 @@
  */
 package org.thymeleaf.spring5.util;
 
+import org.thymeleaf.util.ExpressionUtils;
+
 /**
  * 
  * @author Daniel Fern&aacute;ndez
@@ -42,23 +44,25 @@ public final class SpringStandardExpressionUtils {
          * static methods ("T(SomeClass)") as both are forbidden in certain contexts in restricted mode.
          */
 
-        final int explen = expression.length();
+        final String exp = ExpressionUtils.normalize(expression, true);
+
+        final int explen = exp.length();
         int n = explen;
         int ni = 0; // index for computing position in the NEW_ARRAY
         int pi = 0; // index for computing position in the PARAM_ARRAY
         char c;
         while (n-- != 0) {
 
-            c = expression.charAt(n);
+            c = exp.charAt(n);
 
             // When checking for the "new" keyword, we need to identify that it is not a part of a larger
             // identifier, i.e. there is whitespace after it and no character that might be a part of an
             // identifier before it.
             if (ni < NEW_LEN
                     && c == NEW_ARRAY[ni]
-                    && (ni > 0 || ((n + 1 < explen) && Character.isWhitespace(expression.charAt(n + 1))))) {
+                    && (ni > 0 || ((n + 1 < explen) && Character.isWhitespace(exp.charAt(n + 1))))) {
                 ni++;
-                if (ni == NEW_LEN && (n == 0 || !isSafeIdentifierChar(expression.charAt(n - 1)))) {
+                if (ni == NEW_LEN && (n == 0 || !isSafeIdentifierChar(exp.charAt(n - 1)))) {
                     return true; // we found an object instantiation
                 }
                 continue;
@@ -77,9 +81,9 @@ public final class SpringStandardExpressionUtils {
             // identifier.
             if (pi < PARAM_LEN
                     && c == PARAM_ARRAY[pi]
-                    && (pi > 0 || ((n + 1 < explen) && !isSafeIdentifierChar(expression.charAt(n + 1))))) {
+                    && (pi > 0 || ((n + 1 < explen) && !isSafeIdentifierChar(exp.charAt(n + 1))))) {
                 pi++;
-                if (pi == PARAM_LEN && (n == 0 || !isSafeIdentifierChar(expression.charAt(n - 1)))) {
+                if (pi == PARAM_LEN && (n == 0 || !isSafeIdentifierChar(exp.charAt(n - 1)))) {
                     return true; // we found a param access
                 }
                 continue;
@@ -94,13 +98,13 @@ public final class SpringStandardExpressionUtils {
 
             pi = 0;
 
-            if (c == '(' && ((n - 1 >= 0) && isPreviousStaticMarker(expression, n))) {
+            if (c == '(' && ((n - 1 >= 0) && isPreviousStaticMarker(exp, n))) {
                 return true;
             }
 
             if (c == '@' &&
-                    ((n + 1 < explen) && isSafeIdentifierChar(expression.charAt(n + 1))) &&
-                    (n == 0  || !isSafeIdentifierChar(expression.charAt(n - 1)))) {
+                    ((n + 1 < explen) && isSafeIdentifierChar(exp.charAt(n + 1))) &&
+                    (n == 0  || !isSafeIdentifierChar(exp.charAt(n - 1)))) {
                 return true;
             }
 
@@ -116,7 +120,7 @@ public final class SpringStandardExpressionUtils {
         int n = idx;
         while (n-- != 0) {
             c = expression.charAt(n);
-            if (c == 'T') {
+            if (c == 't') {
                 if (n == 0) {
                     return true;
                 }
@@ -131,7 +135,7 @@ public final class SpringStandardExpressionUtils {
 
 
     private static boolean isSafeIdentifierChar(final char c) {
-        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
     }
 
 

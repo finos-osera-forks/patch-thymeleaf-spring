@@ -36,6 +36,7 @@ import org.springframework.expression.TypeComparator;
 import org.springframework.expression.TypeConverter;
 import org.springframework.expression.TypeLocator;
 import org.springframework.expression.TypedValue;
+import org.springframework.expression.spel.support.SimpleEvaluationContext;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
 import org.thymeleaf.expression.IExpressionObjects;
 import org.thymeleaf.standard.expression.RestrictedRequestAccessUtils;
@@ -67,6 +68,7 @@ public final class ThymeleafEvaluationContextWrapper implements IThymeleafEvalua
 
     private final EvaluationContext delegate;
     private final List<PropertyAccessor> propertyAccessors; // can be initialized to null if we can delegate
+    private final SimpleEvaluationContext restrictedModeContext;
 
     private IExpressionObjects expressionObjects = null;
     private boolean requestParametersRestricted = false;
@@ -104,6 +106,10 @@ public final class ThymeleafEvaluationContextWrapper implements IThymeleafEvalua
 
         }
 
+        // Empty on purpose: it only answers for constructors, types and beans, which restricted mode must not have.
+        // Method resolvers and property accessors stay the delegate's, so that applications can still customize them.
+        this.restrictedModeContext = SimpleEvaluationContext.forPropertyAccessors().build();
+
     }
 
     
@@ -112,6 +118,9 @@ public final class ThymeleafEvaluationContextWrapper implements IThymeleafEvalua
     }
 
     public List<ConstructorResolver> getConstructorResolvers() {
+        if (this.requestParametersRestricted) {
+            return this.restrictedModeContext.getConstructorResolvers();
+        }
         return this.delegate.getConstructorResolvers();
     }
 
@@ -124,6 +133,9 @@ public final class ThymeleafEvaluationContextWrapper implements IThymeleafEvalua
     }
 
     public TypeLocator getTypeLocator() {
+        if (this.requestParametersRestricted) {
+            return this.restrictedModeContext.getTypeLocator();
+        }
         return this.delegate.getTypeLocator();
     }
 
@@ -140,6 +152,9 @@ public final class ThymeleafEvaluationContextWrapper implements IThymeleafEvalua
     }
 
     public BeanResolver getBeanResolver() {
+        if (this.requestParametersRestricted) {
+            return this.restrictedModeContext.getBeanResolver();
+        }
         return this.delegate.getBeanResolver();
     }
 
