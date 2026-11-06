@@ -21,6 +21,7 @@ package org.thymeleaf.spring5.util;
 
 import java.util.Enumeration;
 
+import javax.servlet.http.Cookie;
 import javax.servlet.http.HttpServletRequest;
 
 import org.thymeleaf.exceptions.TemplateProcessingException;
@@ -62,6 +63,9 @@ public final class SpringRequestUtils {
             String paramValue;
             while (!found && paramNames.hasMoreElements()) {
                 paramValues = request.getParameterValues(paramNames.nextElement());
+                if (paramValues == null) {
+                    continue;
+                }
                 for (int i = 0; !found && i < paramValues.length; i++) {
                     paramValue = StringUtils.pack(paramValues[i]);
                     if (paramValue != null && containsExpression(paramValue) && vn.contains(paramValue)) {
@@ -72,10 +76,42 @@ public final class SpringRequestUtils {
             }
         }
 
+        if (!found) {
+            final Cookie[] cookies = request.getCookies();
+            if (cookies != null) {
+                String cookieValue;
+                for (int i = 0; !found && i < cookies.length; i++) {
+                    cookieValue = StringUtils.pack(cookies[i].getValue());
+                    if (cookieValue != null && containsExpression(cookieValue) && vn.contains(cookieValue)) {
+                        // Cookie contains an expression, and it is contained in the view name. Too dangerous.
+                        found = true;
+                    }
+                }
+            }
+        }
+
+        if (!found) {
+            final Enumeration<String> headerNames = request.getHeaderNames();
+            if (headerNames != null) {
+                Enumeration<String> headerValues;
+                String headerValue;
+                while (!found && headerNames.hasMoreElements()) {
+                    headerValues = request.getHeaders(headerNames.nextElement());
+                    while (!found && headerValues != null && headerValues.hasMoreElements()) {
+                        headerValue = StringUtils.pack(headerValues.nextElement());
+                        if (headerValue != null && containsExpression(headerValue) && vn.contains(headerValue)) {
+                            // Header contains an expression, and it is contained in the view name. Too dangerous.
+                            found = true;
+                        }
+                    }
+                }
+            }
+        }
+
         if (found) {
             throw new TemplateProcessingException(
-                    "View name contains an expression and so does either the URL path or one of the request " +
-                    "parameters. This is forbidden in order to reduce the possibilities that direct user input " +
+                    "View name contains an expression and so does either the URL path or the request parameters " +
+                    "or contents. This is forbidden in order to reduce the possibilities that direct user input " +
                     "is executed as a part of the view name.");
         }
 
@@ -86,6 +122,8 @@ public final class SpringRequestUtils {
         final int textLen = text.length();
         char c;
         boolean expInit = false;
+        boolean preInit = false;
+        boolean lsubInit = false;
         for (int i = 0; i < textLen; i++) {
             c = text.charAt(i);
             if (!expInit) {
@@ -97,6 +135,21 @@ public final class SpringRequestUtils {
                     return true;
                 } else if (!Character.isWhitespace(c)) {
                     expInit = false;
+                }
+            }
+            if (c == '_' && (i + 1) < textLen && text.charAt(i + 1) == '_') {
+                if (!preInit) {
+                    preInit = true;
+                    i++;
+                } else {
+                    return true;
+                }
+            }
+            if (c == '|') {
+                if (!lsubInit) {
+                    lsubInit = true;
+                } else {
+                    return true;
                 }
             }
         }

@@ -98,6 +98,12 @@ public final class SpringStandardExpressionUtils {
                 return true;
             }
 
+            if (c == '@' &&
+                    ((n + 1 < explen) && isSafeIdentifierChar(expression.charAt(n + 1))) &&
+                    (n == 0  || !isSafeIdentifierChar(expression.charAt(n - 1)))) {
+                return true;
+            }
+
         }
 
         return false;

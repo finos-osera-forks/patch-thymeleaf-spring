@@ -23,7 +23,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.expression.EvaluationContext;
 import org.springframework.expression.spel.SpelCompilerMode;
+import org.springframework.expression.spel.SpelNode;
 import org.springframework.expression.spel.SpelParserConfiguration;
+import org.springframework.expression.spel.ast.VariableReference;
 import org.springframework.expression.spel.standard.SpelExpression;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.StandardEvaluationContext;
@@ -148,6 +150,21 @@ public class SPELVariableExpressionEvaluator
                 throw new TemplateProcessingException("Expression content is null, which is not allowed");
             }
 
+            final IEngineConfiguration configuration = context.getConfiguration();
+
+
+            /*
+             * OBTAIN THE EXPRESSION (SpelExpression OBJECT) FROM THE CACHE, OR PARSE IT
+             */
+            final ComputedSpelExpression exp =
+                    obtainComputedSpelExpression(configuration, expression, spelExpression, expContext);
+
+
+            if (expContext.getRestrictVariableAccess()) {
+                checkRestrictedVariables(exp.expression.getAST());
+            }
+
+
             /*
              * TRY TO DELEGATE EVALUATION TO SPRING IF EXPRESSION IS ON A BOUND OBJECT
              */
@@ -171,15 +188,6 @@ public class SPELVariableExpressionEvaluator
                 }
 
             }
-
-            final IEngineConfiguration configuration = context.getConfiguration();
-
-
-            /*
-             * OBTAIN THE EXPRESSION (SpelExpression OBJECT) FROM THE CACHE, OR PARSE IT
-             */
-            final ComputedSpelExpression exp =
-                    obtainComputedSpelExpression(configuration, expression, spelExpression, expContext);
 
 
             /*
@@ -407,6 +415,23 @@ public class SPELVariableExpressionEvaluator
     }
 
 
+
+
+    private static void checkRestrictedVariables(final SpelNode node) {
+        if (node instanceof VariableReference) {
+            final String name = node.toStringAST();
+            if (name != null && name.length() > 1 && name.charAt(0) == '#') {
+                final String varName = name.substring(1);
+                if (ThymeleafEvaluationContext.RESTRICTED_VARIABLE_NAMES.contains(varName)) {
+                    throw new TemplateProcessingException(
+                            "Access to variable '" + name + "' is forbidden in this context");
+                }
+            }
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            checkRestrictedVariables(node.getChild(i));
+        }
+    }
 
 
     @Override

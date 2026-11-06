@@ -19,8 +19,11 @@
  */
 package org.thymeleaf.spring5.expression;
 
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.context.ApplicationContext;
@@ -77,6 +80,14 @@ public final class ThymeleafEvaluationContext
 
     public static final String THYMELEAF_EVALUATION_CONTEXT_CONTEXT_VARIABLE_NAME = "thymeleaf::EvaluationContext";
 
+    static final Set<String> RESTRICTED_VARIABLE_NAMES =
+            Collections.unmodifiableSet(new HashSet<String>(Arrays.asList(
+                    StandardExpressionObjectFactory.CONTEXT_EXPRESSION_OBJECT_NAME,
+                    StandardExpressionObjectFactory.VARIABLES_EXPRESSION_OBJECT_NAME,
+                    StandardExpressionObjectFactory.ROOT_EXPRESSION_OBJECT_NAME,
+                    StandardExpressionObjectFactory.THIS_EXPRESSION_OBJECT_NAME,
+                    StandardExpressionObjectFactory.EXECUTION_INFO_OBJECT_NAME)));
+
 
     private static final MapAccessor MAP_ACCESSOR_INSTANCE = new MapAccessor();
     private static final TypeLocator TYPE_LOCATOR = new ThymeleafEvaluationContextACLTypeLocator();
@@ -124,6 +135,11 @@ public final class ThymeleafEvaluationContext
 
     @Override
     public Object lookupVariable(final String name) {
+
+        if (this.variableAccessRestricted && RESTRICTED_VARIABLE_NAMES.contains(name)) {
+            throw new EvaluationException(
+                    String.format("Access to variable '%s' is forbidden in this context.", name));
+        }
 
         if (this.expressionObjects != null && this.expressionObjects.containsObject(name)) {
 
@@ -183,7 +199,7 @@ public final class ThymeleafEvaluationContext
 
         @Override
         public Class<?> findType(final String typeName) throws EvaluationException {
-            if (typeName != null && !ExpressionUtils.isTypeAllowed(typeName)) {
+            if (typeName != null && ExpressionUtils.isTypeForbidden(typeName)) {
                 throw new EvaluationException(
                         String.format(
                                 "Access is forbidden for type '%s' in Thymeleaf expressions. " +

@@ -28,6 +28,7 @@ import org.springframework.context.expression.MapAccessor;
 import org.springframework.expression.BeanResolver;
 import org.springframework.expression.ConstructorResolver;
 import org.springframework.expression.EvaluationContext;
+import org.springframework.expression.EvaluationException;
 import org.springframework.expression.MethodResolver;
 import org.springframework.expression.OperatorOverloader;
 import org.springframework.expression.PropertyAccessor;
@@ -150,6 +151,11 @@ public final class ThymeleafEvaluationContextWrapper implements IThymeleafEvalua
     }
 
     public Object lookupVariable(final String name) {
+
+        if (this.requestParametersRestricted && ThymeleafEvaluationContext.RESTRICTED_VARIABLE_NAMES.contains(name)) {
+            throw new EvaluationException(
+                    String.format("Access to variable '%s' is forbidden in this context.", name));
+        }
 
         if (this.expressionObjects != null && this.expressionObjects.containsObject(name)) {
 
